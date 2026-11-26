@@ -84,6 +84,23 @@ def _run_step1(script: str, input_path_value: str, cwd: Path) -> subprocess.Comp
     )
 
 
+def _skip_unless_bash_python_has_graphify() -> None:
+    """On Windows, Step 1 only works when `bash` has a POSIX `python3` that can import
+    graphify (e.g. WSL). Git Bash + a Windows Python gets the Store `python3` stub
+    and `/mnt/c/...` paths it cannot open, so there is nothing meaningful to assert."""
+    if sys.platform != "win32":
+        return
+    try:
+        probe = subprocess.run(
+            ["bash", "-c", "python3 -c 'import graphify'"],
+            capture_output=True, text=True, timeout=60,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        pytest.skip("bash is not available")
+    if probe.returncode != 0:
+        pytest.skip("bash has no python3 that can import graphify (WSL needed on Windows)")
+
+
 # --- #3844: Monolith --watch contract tests ----------------------------------
 
 
@@ -180,6 +197,7 @@ def test_step1_does_not_execute_a_semicolon_separated_command_in_input_path(tmp_
 @pytest.mark.parametrize("skill_file", ALL_TESTED_SKILL_FILES)
 def test_step1_still_resolves_a_legitimate_path(tmp_path: Path, skill_file: str):
     """The fix must not break ordinary paths, including paths with spaces."""
+    _skip_unless_bash_python_has_graphify()
     script = _extract_step1_bash_block(skill_file)
     project = tmp_path / "my project with spaces"
     project.mkdir()
@@ -204,6 +222,30 @@ def test_step1_still_resolves_a_legitimate_path(tmp_path: Path, skill_file: str)
         resolved_marker = Path(marker_content).resolve()
     assert resolved_marker == project.resolve()
     assert marker_content.endswith("my project with spaces")
+
+
+def test_no_generated_skill_substitutes_input_path_into_python_code():
+    """#4762: the Python blocks must never carry a raw, agent-substituted
+    INPUT_PATH string literal (``detect(Path('INPUT_PATH'))``, ``root='INPUT_PATH'``,
+    ``generate(.., 'INPUT_PATH', ..)``). Such a literal let a scan root whose NAME
+    held a quote or ``$()`` break out and run as code. Every block now reads the
+    resolved root from the trusted ``graphify-out/.graphify_root`` sidecar, so the
+    quoted placeholder must not appear in ANY generated skill body or reference.
+    The only INPUT_PATH that survives is the bare Step 1 heredoc body line and the
+    ``INPUT_PATH = Path('graphify-out/.graphify_root')`` read assignment.
+    """
+    skill_root = REPO_ROOT / "graphify"
+    bodies = sorted(skill_root.glob("skill*.md")) + sorted(skill_root.glob("skills/*/references/*.md"))
+    assert len(bodies) >= 15, f"expected the generated skill bodies, found {len(bodies)}"
+    offenders = []
+    for body in bodies:
+        text = body.read_text(encoding="utf-8")
+        if "'INPUT_PATH'" in text:
+            offenders.append(str(body.relative_to(REPO_ROOT)))
+    assert not offenders, (
+        "a quoted 'INPUT_PATH' code literal survived in: " + ", ".join(offenders) +
+        " — the scan root must be read from graphify-out/.graphify_root, never substituted"
+    )
 
 
 @pytest.mark.parametrize("skill_file", ALL_TESTED_SKILL_FILES)
