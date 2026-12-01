@@ -46,6 +46,7 @@ from graphify.rcfile import (
     set_language_overrides,
 )
 from graphify.extractors.engine import _cpp_is_header_guard, _js_import_is_type_only
+from graphify.extractors.typescript_tags import _TS_TYPED_TAG_END_RE, mask_ts_tag_type_arguments
 from graphify.extractors.base import (  # noqa: F401
     _LANGUAGE_BUILTIN_GLOBALS,
     _PYTHON_BUILTIN_NAMES,
@@ -61,6 +62,12 @@ from graphify.extractors.apex import extract_apex  # noqa: F401
 from graphify.extractors.bash import extract_bash  # noqa: F401
 from graphify.extractors.blade import extract_blade  # noqa: F401
 from graphify.extractors.cobol import extract_cobol, resolve_cobol_copybook_performs  # noqa: F401
+from graphify.extractors.liquid import extract_liquid  # noqa: F401
+from graphify.extractors.css import extract_css  # noqa: F401
+from graphify.extractors.shopify_theme_json import (  # noqa: F401
+    extract_shopify_theme_json,
+    is_shopify_theme_json_path,
+)
 from graphify.extractors.csharp import (
     CsharpNameResolver,
     _is_cs_file,
@@ -204,7 +211,7 @@ from graphify.extractors.resolution import (  # noqa: E402,F401
 
 from graphify.symbol_resolution import resolve_bash_source_edges, rust_scoped_call_survivors  # noqa: E402
 
-from graphify.extractors.engine import PYTEST_FIXTURE_UNTYPED, REFERENCE_CONTEXTS, _CSHARP_TYPE_PARAMETER_SCOPE_DECLARATIONS, _C_PRIMITIVE_TYPE_NODES, _JAVA_BUILTIN_TYPES, _JAVA_TYPE_PARAMETER_SCOPE_DECLARATIONS, _JS_FUNCTION_VALUE_TYPES, _JS_SCOPE_BOUNDARY, _PYTHON_ANNOTATION_NOISE, _PYTHON_TYPE_CONTAINERS, _RUBY_CLASS_FACTORIES, _c_collect_type_refs, _cpp_collect_type_refs, _cpp_declarator_name, _cpp_local_var_types, _csharp_attribute_names, _csharp_classify_base, _csharp_collect_type_refs, _csharp_extra_walk, _csharp_namespace_id, _csharp_namespace_name, _csharp_pick_overload, _csharp_pre_scan_interfaces, _csharp_type_parameters_in_scope, _dynamic_import_js, _extract_generic, _find_body, _find_require_call, _get_cpp_func_name, _java_annotation_names, _java_collect_type_refs, _java_extra_walk, _java_type_parameters_in_scope, _js_collect_pattern_idents, _js_dispatch_value_idents, _js_extra_walk, _js_local_bound_names, _js_member_assignment_target, _js_module_bound_names, _kotlin_collect_type_refs, _kotlin_function_return_type_node, _kotlin_property_type_node, _kotlin_user_type_name, _php_collect_type_refs, _php_method_return_type_node, _php_name_text, _python_collect_assignment_targets, _python_collect_param_refs, _python_collect_type_refs, _python_local_bound_names, _python_module_bound_names, _python_param_names, _read_csharp_type_name, _require_imports_js, _ruby_const_last_name, _ruby_extra_walk, _ruby_local_class_bindings, _ruby_new_class_name, _scala_collect_type_refs, _semantic_reference_edge, _source_location, _swift_classify_base, _swift_collect_type_refs, _swift_constructor_type, _swift_declaration_keyword, _swift_extra_walk, _swift_local_var_types, _swift_pre_scan, _swift_property_name, _swift_property_type_node, _swift_receiver_name, _swift_user_type_name, _ts_decorator_name, _ts_descendant_decorators, _ts_emit_decorator_edges, _ts_extra_walk, _ts_method_name, _ts_receiver_type_table  # noqa: E402,F401
+from graphify.extractors.engine import PYTEST_FIXTURE_UNTYPED, REFERENCE_CONTEXTS, _CSHARP_TYPE_PARAMETER_SCOPE_DECLARATIONS, _C_PRIMITIVE_TYPE_NODES, _JAVA_BUILTIN_TYPES, _JAVA_TYPE_PARAMETER_SCOPE_DECLARATIONS, _JS_FUNCTION_VALUE_TYPES, _JS_SCOPE_BOUNDARY, _PYTHON_ANNOTATION_NOISE, _PYTHON_TYPE_CONTAINERS, _RUBY_CLASS_FACTORIES, _c_collect_type_refs, _cpp_collect_type_refs, _cpp_declarator_name, _cpp_local_var_types, _csharp_attribute_names, _csharp_classify_base, _csharp_collect_type_refs, _csharp_extra_walk, _csharp_namespace_id, _csharp_namespace_name, _csharp_pick_overload, _csharp_pre_scan_interfaces, _csharp_type_parameters_in_scope, _dynamic_import_js, _extract_generic, _get_parser, _find_body, _find_require_call, _get_cpp_func_name, _java_annotation_names, _java_collect_type_refs, _java_extra_walk, _java_type_parameters_in_scope, _js_collect_pattern_idents, _js_dispatch_value_idents, _js_extra_walk, _js_local_bound_names, _js_member_assignment_target, _js_module_bound_names, _kotlin_collect_type_refs, _kotlin_function_return_type_node, _kotlin_property_type_node, _kotlin_user_type_name, _php_collect_type_refs, _php_method_return_type_node, _php_name_text, _python_collect_assignment_targets, _python_collect_param_refs, _python_collect_type_refs, _python_local_bound_names, _python_module_bound_names, _python_param_names, _read_csharp_type_name, _require_imports_js, _ruby_const_last_name, _ruby_extra_walk, _ruby_local_class_bindings, _ruby_new_class_name, _scala_collect_type_refs, _semantic_reference_edge, _source_location, _swift_classify_base, _swift_collect_type_refs, _swift_constructor_type, _swift_declaration_keyword, _swift_extra_walk, _swift_local_var_types, _swift_pre_scan, _swift_property_name, _swift_property_type_node, _swift_receiver_name, _swift_user_type_name, _ts_decorator_name, _ts_descendant_decorators, _ts_emit_decorator_edges, _ts_extra_walk, _ts_method_name, _ts_receiver_type_table  # noqa: E402,F401
 
 from graphify.extractors.pascal import _PAS_BEGIN_END_TOKEN_RE, _PAS_CALL_RE, _PAS_END_SEMI_RE, _PAS_IMPL_HEADER_RE, _PAS_KEYWORDS, _PAS_METHOD_DECL_RE, _PAS_MODULE_RE, _PAS_TOKEN_RE, _PAS_TYPE_HEADER_RE, _PAS_USES_RE, _extract_pascal_regex, _pascal_find_body, _pascal_split_bases, _pascal_split_sections, _pascal_split_uses, _pascal_strip_comments, extract_pascal  # noqa: E402,F401
 
@@ -2454,14 +2461,15 @@ _TS_QUALIFIED_IMPORT_TYPE_RE = re.compile(
 def _normalize_ts_tag_and_import_annotations(source: bytes, *, tsx: bool = False) -> bytes | None:
     """Repair two parser gaps without changing runtime expressions or byte offsets.
 
-    A typed tagged template with an object-array type and an import-qualified
-    generic type annotation are valid TypeScript, but this grammar can lose
-    later declarations. Mask only confirmed type syntax in a temporary parse;
-    the original source and line/byte positions remain untouched.
+    Typed tagged templates can be parsed as comparisons or cause a syntax
+    error. Import-qualified generic annotations can also hide later
+    declarations. Mask only confirmed type syntax for extraction, preserving
+    the original line and byte positions.
     """
+    endings = list(_TS_TYPED_TAG_END_RE.finditer(source))
     tags = list(_TS_TYPED_TAG_RE.finditer(source))
     imports = list(_TS_QUALIFIED_IMPORT_TYPE_RE.finditer(source))
-    if not tags and not imports:
+    if not endings and not tags and not imports:
         return None
     try:
         import tree_sitter_typescript as ts_typescript
@@ -2471,13 +2479,12 @@ def _normalize_ts_tag_and_import_annotations(source: bytes, *, tsx: bool = False
         original = parser.parse(source).root_node
     except Exception:
         return None
-    if not original.has_error:
-        return None
+    tagged_source = mask_ts_tag_type_arguments(source, parser, original, endings)
 
     # A missing token at the tagged template's backtick distinguishes the
     # grammar failure from a correctly parsed expression elsewhere in the file.
     missing = []
-    stack = [original]
+    stack = [original] if original.has_error and tags else []
     while stack:
         node = stack.pop()
         if node.is_missing:
@@ -2491,13 +2498,14 @@ def _normalize_ts_tag_and_import_annotations(source: bytes, *, tsx: bool = False
         if (backtick >= 0 and any(end <= pos <= backtick for pos in missing)
                 and _ts_import_is_code(original, match.start('tag'))):
             candidates.append((start, end, match.start('tag'), 'tag'))
-    for match in imports:
-        if _ts_import_is_code(original, match.start()):
-            candidates.append((match.start(), match.start('name'), match.start('name'), 'annotation'))
+    if original.has_error:
+        for match in imports:
+            if _ts_import_is_code(original, match.start()):
+                candidates.append((match.start(), match.start('name'), match.start('name'), 'annotation'))
     if not candidates:
-        return None
+        return tagged_source
 
-    masked = bytearray(source)
+    masked = bytearray(tagged_source or source)
     for start, end, _, _ in candidates:
         masked[start:end] = re.sub(rb'[^\r\n]', b' ', source[start:end])
     recovered = parser.parse(bytes(masked)).root_node
@@ -2515,8 +2523,8 @@ def _normalize_ts_tag_and_import_annotations(source: bytes, *, tsx: bool = False
                 break
             node = node.parent
     if not accepted:
-        return None
-    result = bytearray(source)
+        return tagged_source
+    result = bytearray(tagged_source or source)
     for start, end in accepted:
         result[start:end] = masked[start:end]
     return bytes(result)
@@ -3658,17 +3666,124 @@ _CPP_EXPORT_MACRO_RE = re.compile(
 )
 
 
+# Export macro leading a free-function or variable declaration (#5550):
+# ``MYLIB_EXPORT uint64_t f(int);``, ``extern FOO_API int n;``. tree-sitter-cpp
+# reads the macro as the return type and the real type as an ERROR, so the
+# file reports a syntax error and a definition gains a phantom type node.
+# The parse tree cannot tell which of two adjacent words is the macro
+# (``DWORD WINAPI run()`` has the same shape the other way round), so only
+# the conventional spellings are matched: a name ending in ``EXPORT`` or
+# ``_API`` with a non-empty prefix, followed by another identifier.
+_CPP_EXPORT_DECL_MACRO_RE = re.compile(
+    rb"(?<![A-Za-z0-9_])[A-Z][A-Z0-9_]*(?:EXPORT|_API)(?![A-Za-z0-9_])"
+    rb"(?=[ \t\r\n]+[A-Za-z_:])"
+)
+
+
+_CPP_ELABORATED_KEYWORD_TAIL_RE = re.compile(
+    rb"\b(?:class|struct|union|enum)[ \t\r\n]+\Z"
+)
+
+
+def _blank_cpp_export_decl_macro(source: bytes, m: re.Match[bytes]) -> bytes:
+    line_start = source.rfind(b"\n", 0, m.start()) + 1
+    if source[line_start : m.start()].lstrip(b" \t").startswith(b"#"):
+        return m.group(0)  # keep ``#define MYLIB_API ...`` intact
+    if _CPP_ELABORATED_KEYWORD_TAIL_RE.search(
+        source, max(0, m.start() - 64), m.start()
+    ):
+        # ``class MODULE_API var{1};`` names a type; the class/struct rule
+        # already decided whether that word is a macro.
+        return m.group(0)
+    return b" " * len(m.group(0))
+
+
+def _cpp_comment_and_literal_spans(source: bytes) -> list[tuple[int, int]]:
+    """Return sorted spans occupied by C++ comments and literals."""
+    spans: list[tuple[int, int]] = []
+    pos = 0
+    while match := _CPP_CONDITIONAL_TOKEN_RE.search(source, pos):
+        pos = match.end()
+        token_text = match.group(0)
+
+        if match.group(1) is not None:
+            end = source.find(b")" + match.group(1) + b'"', pos)
+            pos = len(source) if end == -1 else end + len(match.group(1)) + 2
+            spans.append((match.start(), pos))
+            continue
+
+        if match.group(2) is not None:
+            directive_start = match.start()
+            directive_spans = []
+            for token in _CPP_DIRECTIVE_COMMENT_RE.finditer(token_text):
+                text = token.group(0)
+                if text[:1].isdigit():
+                    continue
+                start = directive_start + token.start()
+                end = directive_start + token.end()
+                directive_spans.append((token.start(), token.end()))
+                spans.append((start, end))
+
+            comment_start = token_text.find(b"/*")
+            while comment_start != -1:
+                if not any(start <= comment_start < end for start, end in directive_spans):
+                    start = directive_start + comment_start
+                    close = source.find(b"*/", start + 2)
+                    pos = len(source) if close == -1 else close + 2
+                    spans.append((start, pos))
+                    break
+                comment_start = token_text.find(b"/*", comment_start + 2)
+            continue
+
+        if token_text[:1].isdigit():
+            continue
+        if token_text.startswith((b'"', b"'")):
+            if any(
+                newline.group(0) == b"\r"
+                or newline.start() == 0
+                or token_text[newline.start() - 1] != ord(b"\\")
+                for newline in re.finditer(rb"\r\n|\r|\n", token_text)
+            ):
+                pos = match.start() + 1
+                continue
+        spans.append((match.start(), pos))
+
+    merged: list[tuple[int, int]] = []
+    for start, end in sorted(spans):
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    return merged
+
+
 def _normalize_cpp_export_macros(source: bytes) -> bytes:
-    """Blank an export macro between ``class``/``struct`` and the type name.
+    """Blank an export macro between ``class``/``struct`` and the type name,
+    and one leading a function or variable declaration (#5550). Matches inside
+    comments and string, char, or raw string literals are left unchanged.
 
     Single ALL-CAPS identifier macros (and stacked ones) are handled.
     Note: paren-attribute macros like ``__declspec(dllexport)`` and
     ``__attribute__((visibility("default")))`` are currently unsupported,
     as well as template specializations (e.g. ``template<> class MODULE_API Widget<int>``).
     """
+    if not (
+        _CPP_EXPORT_MACRO_RE.search(source)
+        or _CPP_EXPORT_DECL_MACRO_RE.search(source)
+    ):
+        return source
+
+    excluded_spans = _cpp_comment_and_literal_spans(source)
+    excluded_starts = [start for start, _ in excluded_spans]
+
+    def is_excluded(start: int) -> bool:
+        index = bisect_right(excluded_starts, start) - 1
+        return index >= 0 and start < excluded_spans[index][1]
 
     def repl(m: re.Match[bytes]) -> bytes:
         start = m.start()
+        if is_excluded(start):
+            return m.group(0)
 
         # Check if preceded by `(` (e.g. range-based for loop `for(class MACRO var: items)`)
         idx = start - 1
@@ -3697,7 +3812,15 @@ def _normalize_cpp_export_macros(source: bytes) -> bytes:
 
         return m.group(1) + bytes(blanked_macro) + m.group(3) + m.group(4)
 
-    return _CPP_EXPORT_MACRO_RE.sub(repl, source)
+    # Both rewrites preserve byte lengths, so the original token spans stay valid.
+    source = _CPP_EXPORT_MACRO_RE.sub(repl, source)
+
+    def repl_decl(m: re.Match[bytes]) -> bytes:
+        if is_excluded(m.start()):
+            return m.group(0)
+        return _blank_cpp_export_decl_macro(source, m)
+
+    return _CPP_EXPORT_DECL_MACRO_RE.sub(repl_decl, source)
 
 
 _CPP_CONDITIONAL_TOKEN_RE = re.compile(
@@ -3719,6 +3842,61 @@ def _cpp_conditional_tokens(source: bytes):
             end = source.find(b")" + match.group(1) + b'"', pos)
             pos = len(source) if end == -1 else end + len(match.group(1)) + 2
         yield match, pos
+
+
+_CPP_DIRECTIVE_COMMENT_RE = re.compile(
+    rb'(?:u8|u|U|L)?R"(?P<delimiter>[^ ()\\\t\v\f\r\n]{0,16})\('
+    rb'[\s\S]*?\)(?P=delimiter)"'
+    rb'|(?:u8|u|U|L)?"(?:\\[\s\S]|[^"\\])*"'
+    rb"|\b[0-9](?:[A-Za-z_0-9.]|'[A-Za-z_0-9])*"
+    rb"|(?:u8|u|U|L)?'(?:\\[\s\S]|[^'\\])*'"
+    rb"|//(?:\\\r?\n|[^\r\n])*"
+    rb"|(?P<comment>/\*[\s\S]*?\*/)"
+)
+
+
+def _blank_cpp_comment_keeping_splices(comment: bytes) -> bytes:
+    """Blank a comment while preserving newlines and line-splice backslashes."""
+    out = bytearray(comment)
+    for index, byte in enumerate(out):
+        if byte in b"\r\n":
+            continue
+        if byte == ord(b"\\") and comment[index + 1:index + 2] == b"\n":
+            continue
+        if byte == ord(b"\\") and comment[index + 1:index + 3] == b"\r\n":
+            continue
+        out[index] = ord(b" ")
+    return bytes(out)
+
+
+def _normalize_cpp_directive_comments(source: bytes) -> bytes:
+    """Blank closed block comments inside ``define`` directive spans.
+
+    Unterminated comments and comments spanning an unspliced newline are left
+    unchanged.
+    """
+    if b"/*" not in source:
+        return source
+    out: bytearray | None = None
+    for directive, _ in _cpp_conditional_tokens(source):
+        if directive.group(2) != b"define":
+            continue
+        if source[max(0, directive.start() - 3):directive.start()].endswith(
+            (b"\\\n", b"\\\r\n")
+        ):
+            continue
+        text = directive.group()
+        if b"/*" not in text:
+            continue
+        for token in _CPP_DIRECTIVE_COMMENT_RE.finditer(text):
+            if token.group("comment") is None:
+                continue
+            if out is None:
+                out = bytearray(source)
+            start = directive.start() + token.start()
+            end = directive.start() + token.end()
+            out[start:end] = _blank_cpp_comment_keeping_splices(token.group())
+    return bytes(out) if out is not None else source
 
 
 def _cpp_conditional_groups(source: bytes) -> tuple[list[dict], str | None]:
@@ -4033,6 +4211,7 @@ def extract_cpp(path: Path) -> dict:
         return _augment_cpp_string_tests(path, _extract_generic(path, _CPP_CONFIG))
     source_override = _normalize_cpp_cli(source) or source
     source_override = _normalize_cpp_export_macros(source_override)
+    source_override = _normalize_cpp_directive_comments(source_override)
     result = _extract_generic(
         path, _CPP_CONFIG, source_override=source_override
     )
@@ -4768,9 +4947,155 @@ def extract_lua(path: Path) -> dict:
     return _extract_generic(path, _LUA_CONFIG)
 
 
+# tree-sitter-swift 0.7.4 (the newest pin under ``>=0.7,<0.9``) reads a
+# contextual-modifier identifier used as a value after ``return`` in a
+# ``switch`` case body — ``return prefix + "a"``, ``return prefix.count`` —
+# as a declaration modifier waiting for a declaration. The ``switch``
+# collapses into ERROR nodes and the file is only partially extracted
+# (#5006). Grouping the identifier with parentheses is valid Swift and
+# restores a clean parse. The rewrite is kept only when it makes the
+# whole file parse cleanly; a file that already parses, or that still has
+# errors afterwards, is left untouched (the #3376 fail-closed contract).
+# Inserting parentheses is not byte-length preserving; reported locations
+# stay on the same line (``source_location`` is line-level).
+_SWIFT_ERROR_MODIFIER_TYPES = frozenset({
+    "function_modifier",
+    "property_modifier",
+    "inheritance_modifier",
+    "ownership_modifier",
+    "member_modifier",
+    "visibility_modifier",
+    "mutation_modifier",
+    "prefix",
+    "postfix",
+    "infix",
+    "open",
+    "final",
+    "public",
+    "private",
+    "internal",
+    "fileprivate",
+    "package",
+    "distributed",
+    "required",
+    "convenience",
+    "weak",
+    "unowned",
+    "mutating",
+    "nonmutating",
+    "override",
+    "optional",
+    "dynamic",
+    "nonisolated",
+    "isolated",
+    "static",
+    "class",
+    "inout",
+    "lazy",
+    "indirect",
+})
+
+
+_SWIFT_SWITCH_CONTEXT_TYPES = frozenset({
+    "switch_statement",
+    "switch_entry",
+    "switch",
+})
+
+
+def _swift_in_switch_context(node) -> bool:
+    """True when ``node`` sits in a switch, including a broken switch parse."""
+    current = node
+    while current is not None:
+        if current.type in ("switch_statement", "switch_entry"):
+            return True
+        # The #5006 grammar crash collapses `switch kind { ... }` into ERROR,
+        # but the `switch` token or a `switch_entry` remains a direct child of
+        # that ERROR (or of an enclosing node). Only direct children are
+        # checked so a switch elsewhere in the file is not a match.
+        for child in current.children:
+            if child.type in _SWIFT_SWITCH_CONTEXT_TYPES:
+                return True
+        current = current.parent
+    return False
+
+
+def _swift_switch_modifier_ranges(root, source: bytes) -> list[tuple[int, int]]:
+    """Byte ranges of modifier tokens misread as declarations under ERROR nodes."""
+    ranges: list[tuple[int, int]] = []
+
+    def walk(node) -> None:
+        if (
+            node.parent is not None
+            and node.parent.type == "ERROR"
+            and (node.type.endswith("_modifier") or node.type in _SWIFT_ERROR_MODIFIER_TYPES)
+            and _swift_in_switch_context(node)
+        ):
+            start, end = node.start_byte, node.end_byte
+            if 0 <= start < end <= len(source) and source[start:end].strip():
+                ranges.append((start, end))
+        for child in node.children:
+            walk(child)
+
+    walk(root)
+    # A wrapper node and its keyword child can share a range; keep one.
+    uniq: list[tuple[int, int]] = []
+    seen: set[tuple[int, int]] = set()
+    for span in ranges:
+        if span not in seen:
+            seen.add(span)
+            uniq.append(span)
+    return uniq
+
+
+def _normalize_swift_switch_modifier_idents(source: bytes):
+    """Return ``(source, tree)`` for extraction, or None if Swift is unavailable.
+
+    When the original parse has errors and wrapping modifier idents inside
+    a switch case makes the file parse cleanly, the rewritten bytes and
+    that clean tree are returned. Otherwise the original source and its
+    already-parsed tree are returned, so a clean file is not parsed again.
+    """
+    parser, parser_error = _get_parser(
+        _SWIFT_CONFIG.ts_module, _SWIFT_CONFIG.ts_language_fn
+    )
+    if parser is None or parser_error is not None:
+        return None
+    original = parser.parse(source)
+    if not original.root_node.has_error:
+        return source, original
+    spans = _swift_switch_modifier_ranges(original.root_node, source)
+    if not spans:
+        return source, original
+    # Insert from the end so earlier offsets stay valid. Collected spans
+    # are disjoint identifier ranges (identical wrapper/keyword ranges are
+    # deduped below); nested ranges do not occur, so original offsets stay
+    # correct when inserting right-to-left.
+    rewritten = bytearray(source)
+    for start, end in sorted(spans, key=lambda s: s[0], reverse=True):
+        rewritten[start:end] = b"(" + rewritten[start:end] + b")"
+    fixed = bytes(rewritten)
+    fixed_tree = parser.parse(fixed)
+    if fixed_tree.root_node.has_error:
+        return source, original
+    return fixed, fixed_tree
+
+
 def extract_swift(path: Path) -> dict:
     """Extract classes, structs, protocols, functions, imports, and calls from a .swift file."""
-    return _extract_generic(path, _SWIFT_CONFIG)
+    try:
+        source = _read_source_bytes(path)
+    except OSError:
+        return _extract_generic(path, _SWIFT_CONFIG)
+    # Same trailing-newline pad as `_extract_generic`, so the reused tree
+    # matches the source we pass as `source_override`.
+    if source and not source.endswith(b"\n"):
+        source = source + b"\n"
+    prepared = _normalize_swift_switch_modifier_idents(source)
+    if prepared is None:
+        return _extract_generic(path, _SWIFT_CONFIG, source_override=source)
+    source, tree = prepared
+    return _extract_generic(path, _SWIFT_CONFIG, source_override=source, tree=tree)
 
 
 # ── Julia extractor (custom walk) ────────────────────────────────────────────
@@ -4888,6 +5213,7 @@ _LANG_FAMILY_BY_EXT: dict[str, str] = {
     ".go": "go",
     ".rs": "rust",
     ".cbl": "cobol", ".cob": "cobol", ".cobol": "cobol", ".cpy": "cobol",
+    ".liquid": "liquid",
     ".r": "r",
     ".sol": "solidity",
     ".erl": "erlang", ".hrl": "erlang", ".escript": "erlang",
@@ -6783,7 +7109,11 @@ def _resolve_typescript_member_calls(
         for static, attr in ((False, "_ts_fields"), (True, "_ts_static_fields")):
             for fname, ftype in (n.get(attr) or {}).items():
                 ts_fields_by_id.setdefault((str(n.get("id")), static), {}).setdefault(fname, ftype)
-    if not type_table_by_file and not ts_fields_by_id:
+    has_legacy_receiver_evidence = bool(type_table_by_file or ts_fields_by_id)
+    if not has_legacy_receiver_evidence and not any(
+        call.get("_ts_property_receiver") or call.get("_ts_property_path")
+        for result in per_file for call in result.get("raw_calls", ())
+    ):
         return
 
     contained = {e.get("target") for e in all_edges if e.get("relation") == "contains"}
@@ -6836,13 +7166,55 @@ def _resolve_typescript_member_calls(
             owner_file = file_of_node.get(e.get("source"))
             if owner_file is not None:
                 file_of_node.setdefault(e.get("target"), owner_file)
-    # ``imports`` targets are the imported symbol nodes; ``imports_from`` targets
-    # are module file nodes. A symbol id never collides with a file id, so one
-    # set serves both origin checks below.
+    # A property alias requires an exact type binding. Keep named symbol
+    # imports distinct from the weaker module-import evidence used elsewhere.
     imported_by_filenode: dict[str, set[str]] = {}
+    symbol_imports_by_filenode: dict[str, set[str]] = {}
     for e in all_edges:
         if e.get("relation") in ("imports", "imports_from"):
             imported_by_filenode.setdefault(e.get("source"), set()).add(e.get("target"))
+        if e.get("relation") == "imports":
+            source, target = e.get("source"), e.get("target")
+            if isinstance(source, str) and isinstance(target, str):
+                symbol_imports_by_filenode.setdefault(source, set()).add(target)
+
+    def outer_file(nid: str) -> str | None:
+        file = file_of_node.get(nid)
+        enclosing: set[str] = set()
+        while file is not None and file in file_of_node and file not in enclosing:
+            enclosing.add(file)
+            file = file_of_node[file]
+        return file if file not in enclosing else None
+
+    def exact_property_type(reference, file: str | None) -> str | None:
+        if not isinstance(reference, (list, tuple)) or len(reference) != 2 or file is None:
+            return None
+        name, imported = reference
+        if not isinstance(name, str) or not isinstance(imported, bool):
+            return None
+        candidates = {nid for nid in type_def_nids.get(_key(name), ()) if node_by_id[nid].get("label") == name and (
+            nid in symbol_imports_by_filenode.get(file, ()) if imported else file_of_node.get(nid) == file
+        )}
+        return next(iter(candidates)) if len(candidates) == 1 else None
+
+    def property_path_receiver(property_path, caller: str):
+        shape, path = property_path
+        file = outer_file(caller)
+        for property_name, asserted in path:
+            if not isinstance(shape, dict):
+                owner = exact_property_type(shape, file)
+                if owner is None:
+                    return None
+                # Imports in a property annotation belong to its declaration's file.
+                file = outer_file(owner)
+                shape = node_by_id[owner].get("_ts_property_shape")
+            binding = shape.get(property_name) if isinstance(shape, dict) else None
+            if not isinstance(binding, list) or len(binding) != 2:
+                return None
+            optional, shape = binding
+            if not isinstance(optional, bool) or (optional and not asserted):
+                return None
+        return (shape, file) if exact_property_type(shape, file) else None
 
     # `class B extends A`: a field A declares is B's too. Bases are matched by
     # their node, else by a unique class of that label carrying fields.
@@ -6884,10 +7256,25 @@ def _resolve_typescript_member_calls(
         receiver = rc.get("receiver")
         callee = rc.get("callee")
         caller = rc.get("caller_nid")
-        if not receiver or not callee or not caller:
+        property_path = rc.get("_ts_property_path")
+        property_receiver = rc.get("_ts_property_receiver")
+        if not (receiver or property_path or property_receiver) or not callee or not caller:
+            continue
+        property_file = None
+        if property_path is not None:
+            hit = property_path_receiver(property_path, caller)
+            if hit is None:
+                continue
+            property_receiver, property_file = hit
+        if property_receiver is None and not has_legacy_receiver_evidence:
             continue
         declaring_nid: str | None = None
-        if receiver[:1].isupper():
+        if property_receiver is not None:
+            type_name, _ = property_receiver
+            type_qualified = False
+        elif not receiver:
+            continue
+        elif receiver[:1].isupper():
             type_name = receiver
             type_qualified = True  # the receiver names the type in source
         else:
@@ -6917,7 +7304,8 @@ def _resolve_typescript_member_calls(
             # Table-typed only: an uppercase receiver also matches namespace aliases and
             # default imports, and node_modules is unscanned, so those are npm names.
             # The caller's family stands in for the `lang` tag TS raw_calls do not carry.
-            if not type_qualified and _lang_family(rc.get("source_file")) == "jsts":
+            if (property_receiver is None and not type_qualified
+                    and _lang_family(rc.get("source_file")) == "jsts"):
                 _park_unresolved_member_call(
                     node_by_id.get(caller), callee, type_name, "typescript", rc,
                 )
@@ -6943,13 +7331,23 @@ def _resolve_typescript_member_calls(
                 or (type_file is not None and type_file in imported)
             )
 
-        visible = [nid for nid in type_defs if _visible(nid)]
+        if property_receiver is not None:
+            # Nested functions have a `contains` edge from their lexical
+            # owner. Imports belong to the outermost file node.
+            target = exact_property_type(property_receiver, property_file or outer_file(caller))
+            visible = [target] if target is not None else []
+        else:
+            visible = [nid for nid in type_defs if _visible(nid)]
         if len(visible) != 1:
             continue
         type_nid = visible[0]
+        if (rc.get("_ts_destructured_method")
+                and callee not in node_by_id[type_nid].get("_ts_required_direct_methods", ())):
+            continue
         method_nid = method_exact.get((type_nid, str(callee)))
         exact = method_nid is not None
-        if not exact and (type_nid, _key(callee)) not in method_key_ambiguous:
+        if (property_receiver is None and not exact
+                and (type_nid, _key(callee)) not in method_key_ambiguous):
             method_nid = method_index.get((type_nid, _key(callee)))
         if not method_nid:
             # Receiver typed, but the type has no such method. The old fallback
@@ -11771,6 +12169,8 @@ _DISPATCH: dict[str, Any] = {
     ".cob": extract_cobol,
     ".cobol": extract_cobol,
     ".cpy": extract_cobol,
+    ".liquid": extract_liquid,
+    ".css": extract_css,
     ".vb": extract_vbnet,
     ".kt": extract_kotlin,
     ".kts": extract_kotlin,
@@ -12019,6 +12419,11 @@ def _get_extractor(path: Path, *, sniff_headers: bool = True) -> Any | None:
     # (servers, commands, packages, env vars) instead of opaque JSON keys.
     if is_mcp_config_path(path):
         return extract_mcp_config
+    # Shopify theme templates, section groups and settings_schema.json (inside a
+    # theme root) place sections; routed before generic .json so a `$schema` key
+    # does not send them to the config walker.
+    if is_shopify_theme_json_path(path):
+        return extract_shopify_theme_json
     # Package manifests (apm.yml, pyproject.toml, go.mod, pom.xml) → a canonical
     # package node + depends_on edges, by filename before generic suffix dispatch
     # (#1377). apm.yml would otherwise be a .yml document handled by the LLM.
@@ -12086,7 +12491,7 @@ def _worker_init(language_overrides: dict[str, str]) -> None:
     set_language_overrides(language_overrides)
 
 
-def _extract_single_file(args: tuple) -> tuple[int, dict]:
+def _extract_single_file(args: tuple, *, refresh_astro_cache: bool = False) -> tuple[int, dict]:
     """Worker function for parallel extraction. Runs in a subprocess.
 
     Must be at module level (not a closure) so it can be pickled by
@@ -12110,10 +12515,11 @@ def _extract_single_file(args: tuple) -> tuple[int, dict]:
     root = Path(root_str)
     cache_location = Path(cache_location_str)
     _raise_recursion_limit()
-    bypass_cache = effective_suffix(path) in _JS_CACHE_BYPASS_SUFFIXES
+    suffix = effective_suffix(path)
+    bypass_cache = suffix in _JS_CACHE_BYPASS_SUFFIXES
 
     # Check cache first (avoid re-extraction)
-    if not bypass_cache:
+    if not bypass_cache and not (refresh_astro_cache and suffix == ".astro"):
         cached = load_cached(path, root, cache_root=cache_location, salt=cache_salt(path))
         if cached is not None:
             return idx, cached
@@ -12217,6 +12623,8 @@ def _extract_parallel(
     max_workers: int | None,
     total_files: int,
     cache_location: Path | None = None,
+    *,
+    refresh_astro_cache: bool = False,
 ) -> bool:
     """Extract uncached files in parallel using ProcessPoolExecutor.
 
@@ -12252,6 +12660,10 @@ def _extract_parallel(
     root_str = str(root)
     cache_loc_str = str(cache_location if cache_location is not None else root)
     work_items = [(idx, str(path), root_str, cache_loc_str) for idx, path in uncached_work]
+    extract_file: Callable[[tuple], tuple[int, dict]] = _extract_single_file
+    if refresh_astro_cache:
+        from functools import partial
+        extract_file = partial(_extract_single_file, refresh_astro_cache=True)
 
     done_count = 0
     failed: list[int] = []  # positions into uncached_work whose future failed
@@ -12263,7 +12675,7 @@ def _extract_parallel(
             initargs=(get_language_overrides(),),
         ) as pool:
             futures = {
-                pool.submit(_extract_single_file, item): pos
+                pool.submit(extract_file, item): pos
                 for pos, item in enumerate(work_items)
             }
             for future in concurrent.futures.as_completed(futures):
@@ -12392,6 +12804,7 @@ def extract(
     resolution_context_nodes: list[dict] | None = None,
     resolution_context_edges: list[dict] | None = None,
     release_parse_memo: bool = False,
+    refresh_astro_cache: bool = False,
 ) -> dict:
     """Extract AST nodes and edges from a list of code files.
 
@@ -12423,9 +12836,9 @@ def extract(
             `_callable_class` markers, #2438), and the member-call resolvers
             run by `run_language_resolvers` (#2437) — so a changed caller can
             still bind `foo()`, `obj.method()`, or `submit(handler)` to an
-            unchanged callee. They are never parsed, mutated, or returned;
-            raw_calls come only from `paths`, so only edges sourced by the
-            re-extracted files are emitted.
+            unchanged callee. JS/TS resolution may read unchanged modules for
+            export facts. Context nodes are never mutated or returned. Raw calls
+            come only from `paths`, so emitted edges are owned by re-extracted files.
         resolution_context_edges: structural resolver edges from the same
             unchanged corpus (#2437). These map receiver types to their methods
             and preserve inheritance evidence for language-specific resolvers.
@@ -12435,6 +12848,8 @@ def extract(
         release_parse_memo: no effect; kept so existing callers still work.
             Python resolution no longer memoizes parsed trees, so there is
             nothing to release.
+        refresh_astro_cache: reparse Astro files after a JS/TS resolver input
+            changes. Fresh results replace the ordinary per-file AST cache.
     """
     paths = [Path(p) for p in paths]
     if resolution_context_nodes:
@@ -12491,6 +12906,7 @@ def extract(
         root = anchor_root
     elif cache_root is not None:
         root = cache_root
+    walked_root = Path(os.path.abspath(root))
     root = root.resolve()
     if resolution_context_nodes:
         expanded = _cpp_reconciliation_paths(paths, resolution_context_nodes, root)
@@ -12551,8 +12967,8 @@ def extract(
             per_file[i] = {"nodes": [], "edges": []}
             no_extractor += 1
             continue
-        bypass_cache = effective_suffix(path) in _JS_CACHE_BYPASS_SUFFIXES
-        if not bypass_cache:
+        suffix = effective_suffix(path)
+        if suffix not in _JS_CACHE_BYPASS_SUFFIXES and not (refresh_astro_cache and suffix == ".astro"):
             cached = load_cached(path, root, cache_root=cache_location, salt=cache_salt(path))
             if cached is not None:
                 per_file[i] = cached
@@ -12595,8 +13011,9 @@ def extract(
             parallel = False
         ran_parallel = False
         if parallel and len(uncached_work) >= _PARALLEL_THRESHOLD:
+            refresh_options = {"refresh_astro_cache": True} if refresh_astro_cache else {}
             ran_parallel = _extract_parallel(
-                uncached_work, per_file, root, max_workers, total, cache_location
+                uncached_work, per_file, root, max_workers, total, cache_location, **refresh_options
             )
         if not ran_parallel:
             # #2444: only re-extract what the pool didn't finish. A pool that
@@ -12911,6 +13328,12 @@ def extract(
         ambiguous_python_modules=ambiguous_python_modules,
         resolution_context_nodes=resolution_context_nodes,
         raw_calls=all_raw_calls,
+        ts_callable_scopes={
+            path: (result.get("_ts_owned_callable_bodies", {}), result.get("_ts_local_call_offsets", []),
+                   result.get("_ts_import_alias_calls", []))
+            for path, result in zip(paths, per_file)
+            if result and (result.get("_ts_owned_callable_bodies") or result.get("_ts_local_call_offsets"))
+        },
     )
 
     # Merge a header-declared class (and its methods) with its sibling-impl
@@ -13001,6 +13424,12 @@ def extract(
             hit = Path(p).resolve()
             _resolve_memo[key] = hit
         return hit
+
+    def _walked(p: str | Path) -> Path:
+        path = Path(os.path.abspath(p))
+        if walked_root != root and path.is_relative_to(walked_root):
+            return root / path.relative_to(walked_root)
+        return path
 
     _remap_seen: set[Path] = set()
     for _p in paths:
@@ -13106,25 +13535,28 @@ def extract(
         if _raw_sp != _sp:
             _remap_seen.add(_raw_sp)
             remap_paths.append(_raw_sp)
+    real_paths = {_walked(path) for path in remap_paths if _walked(path) == _resolved(path)}
     for path in remap_paths:
         old_id = _make_id(str(path))
+        walked = _walked(path)
+        path_abs = _resolved(path)
         try:
-            rel = path.relative_to(root)
+            path_abs.relative_to(root)
         except ValueError:
-            try:
-                rel = _resolved(path).relative_to(root)
-            except ValueError:
-                continue
+            continue
+        try:
+            rel = walked.relative_to(root)
+        except ValueError:
+            rel = path_abs.relative_to(root)
         new_id = _file_node_id(rel)
         if old_id != new_id:
             id_remap[old_id] = new_id
-            id_owner.setdefault(old_id, set()).add(_resolved(path))
-        # Also register the absolute-resolved form of the file-level id so
-        # alias/workspace import targets (resolved via .resolve()) remap to
-        # canonical instead of orphaning (#1529).
-        path_abs = _resolved(path)
+            id_owner.setdefault(old_id, set()).add(path_abs)
+        # A link must not claim the resolved ID or stem of an indexed target.
+        # Keep the resolved spelling when there is no separately indexed owner.
+        owns_resolved = walked == path_abs or path_abs not in real_paths
         old_id_abs = _make_id(str(path_abs))
-        if old_id_abs != new_id:
+        if owns_resolved and old_id_abs != new_id:
             id_remap[old_id_abs] = new_id
             id_owner.setdefault(old_id_abs, set()).add(path_abs)
         old_prefs: list[tuple[str, str]] = []
@@ -13132,7 +13564,12 @@ def extract(
         if old_pref != new_id:
             old_prefs.append((old_pref, new_id))
         old_pref_abs = _file_node_id(path_abs)
-        if old_pref_abs != new_id and old_pref_abs != old_pref:
+        if not owns_resolved:
+            # Cached results can retain the absolute spelling of the alias.
+            alias_pref = _file_node_id(walked)
+            if alias_pref != new_id and alias_pref != old_pref:
+                old_prefs.append((alias_pref, new_id))
+        if owns_resolved and old_pref_abs != new_id and old_pref_abs != old_pref:
             old_prefs.append((old_pref_abs, new_id))
         # An ObjC category (`Foo+Cat.h`) keys its class node and methods off the
         # BASE stem `Foo`, so they fold into `Foo.h`'s class (#1556). Those ids
@@ -13144,7 +13581,7 @@ def extract(
             base_rel = _objc_category_base_stem(rel_stem)
             if base_rel != rel_stem:
                 new_base = _make_id(base_rel)
-                for _form in (path, path_abs):
+                for _form in ((path, path_abs) if owns_resolved else (path,)):
                     old_base = _make_id(_objc_category_base_stem(_file_stem(_form)))
                     if old_base != new_base and (old_base, new_base) not in old_prefs:
                         old_prefs.append((old_base, new_base))
@@ -13156,7 +13593,10 @@ def extract(
         # (#2243). Register the suffixed forms, preserving the extension tail
         # exactly as the prefix remap yields for in-batch entry nodes
         # (`c.sh` -> `c_sh__entry`): new prefix + the tail of the minted id.
-        for _old, _pref in ((old_id, old_pref), (old_id_abs, old_pref_abs)):
+        entry_forms = [(old_id, old_pref)]
+        if owns_resolved:
+            entry_forms.append((old_id_abs, old_pref_abs))
+        for _old, _pref in entry_forms:
             if not _old.startswith(_pref):
                 continue
             _entry_new = new_id + _old[len(_pref):] + "__entry"
@@ -13164,12 +13604,13 @@ def extract(
             if _entry_old != _entry_new:
                 id_remap.setdefault(_entry_old, _entry_new)
         if old_prefs:
-            prefix_remap[path_abs] = old_prefs
-        # Absolute form first: it is the longest, so prefix decomposition can
-        # try forms in order without a shorter form shadowing it.
-        stem_forms[path_abs] = (
-            new_id, [old_pref_abs, old_pref, new_id]
-        )
+            prefix_remap[walked] = old_prefs
+            if owns_resolved:
+                prefix_remap[path_abs] = old_prefs
+        prefixes = [old_pref_abs, old_pref, new_id] if owns_resolved else [old_pref, new_id]
+        stem_forms[walked] = (new_id, prefixes)
+        if owns_resolved:
+            stem_forms[path_abs] = (new_id, prefixes)
     # A key is contested when a node of a different file carries it as one of that
     # file's OWN symbol ids (id starts with a stem prefix of its file). ``held`` lists
     # the files that carry such a node. Every other key renames exactly as before
@@ -13179,7 +13620,7 @@ def extract(
     for _n in all_nodes:
         _k, _sf = _n.get("id"), _n.get("source_file")
         if _k in id_remap and _k in id_owner and _sf and _resolved(_sf) not in id_owner[_k]:
-            _forms = stem_forms.get(_resolved(_sf))
+            _forms = stem_forms.get(_walked(_sf)) or stem_forms.get(_resolved(_sf))
             if _forms and any(_k.startswith(_f + "_") for _f in _forms[1]):
                 contested.add(_k)
                 held.setdefault(_k, set()).add(_resolved(_sf))
@@ -13264,7 +13705,9 @@ def extract(
             if n.get("type") == "package":
                 continue
             try:
-                entry = prefix_remap.get(_resolved(sf))
+                entry = prefix_remap.get(_walked(sf))
+                if entry is None and _resolved(sf) not in real_paths:
+                    entry = prefix_remap.get(_resolved(sf))
             except Exception:
                 continue
             if entry is None:
@@ -13375,7 +13818,7 @@ def extract(
 
         def _decompose(target: str, tf: str) -> "tuple[str, str] | None":
             try:
-                forms = stem_forms.get(_resolved(tf))
+                forms = stem_forms.get(_walked(tf)) or stem_forms.get(_resolved(tf))
             except (OSError, RuntimeError):
                 return None
             if not forms:
@@ -13458,7 +13901,9 @@ def extract(
     # canonical half; it would miss and leave them on a dead id. Run first, it
     # splits only genuinely distinct nodes; the merge then joins the halves by
     # type path, whatever their (salted) ids.
-    _disambiguate_colliding_node_ids(all_nodes, all_edges, all_raw_calls, root)
+    _disambiguate_colliding_node_ids(
+        all_nodes, all_edges, all_raw_calls, root, context_nodes=resolution_context_nodes,
+    )
     _merge_csharp_partial_class_nodes(per_file, all_nodes, all_edges, paths, root)
     _canonicalize_csharp_namespace_nodes(all_nodes, all_edges)
     # PHP namespace/use disambiguation must run BEFORE the unique-stub rewire:
@@ -13593,6 +14038,8 @@ def extract(
     def _looks_like_bash(result: object) -> bool:
         if not isinstance(result, dict):
             return False
+        if result.get("bash_sources"):
+            return True
         nodes = result.get("nodes")
         if not isinstance(nodes, list):
             return False
@@ -13613,7 +14060,14 @@ def extract(
         sh_paths = [p for _, p in sh_pairs]
         try:
             all_edges.extend(
-                resolve_bash_source_edges(sh_results, sh_paths, root, existing_edges=all_edges)
+                resolve_bash_source_edges(
+                    sh_results,
+                    sh_paths,
+                    root,
+                    existing_edges=all_edges,
+                    context_nodes=resolution_context_nodes,
+                    context_edges=resolution_context_edges,
+                )
             )
         except Exception as exc:
             import logging
@@ -13698,7 +14152,7 @@ def extract(
         # an explicit interface implementation is called only through the interface.
         # TypeScript alias signatures require a typed receiver.
         if (is_csharp_constructor_node(n) or is_csharp_explicit_interface_node(n)
-                or (n.get("metadata") or {}).get("kind") == "type_alias_method"):
+                or (n.get("metadata") or {}).get("kind") in ("type_alias_method", "ts_scoped_callable")):
             continue
         raw = n.get("label", "")
         normalised = raw.strip("()").lstrip(".")
@@ -13972,6 +14426,12 @@ def extract(
                 candidate for candidate in candidates
                 if _js_source_path(nid_to_source_file.get(candidate, ""), root) in python_import_files
             ]
+            direct_matches = [
+                candidate for candidate in candidates
+                if _walked(root / nid_to_source_file.get(candidate, "")) in python_import_files
+            ]
+            if direct_matches:
+                candidates = direct_matches
         if rc.get("language") == "go":
             candidates = [candidate for candidate in candidates if candidate not in _method_nids]
         if not candidates:
@@ -14431,12 +14891,10 @@ def extract(
         # compound ids as _make_id(_file_stem(path), name), so a node-less
         # absolute-derived endpoint arrives as <stem-key>_<symbol> and only
         # the stem prefix can identify the file it came from (#2262).
-        keys = tuple({
-            _make_id(str(sf_path)),
-            _make_id(str(sf_resolved)),
-            _make_id(_file_stem(sf_path)),
-            _make_id(_file_stem(sf_resolved)),
-        })
+        key_set = {_make_id(str(sf_path)), _make_id(_file_stem(sf_path))}
+        if _walked(sf_path) == sf_resolved or sf_resolved not in real_paths:
+            key_set.update({_make_id(str(sf_resolved)), _make_id(_file_stem(sf_resolved))})
+        keys = tuple(key_set)
         entry = (new_sf, canonical_id, keys)
         _sf_forms[sf] = entry
         return entry

@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import sys
+import unicodedata
 from collections import Counter
 from datetime import date
 from pathlib import Path
@@ -138,9 +139,10 @@ def _obsidian_tag(name: str) -> str:
 
 
 def _strip_diacritics(text: str | None) -> str:
-    import unicodedata
     if not isinstance(text, str):
         text = "" if text is None else str(text)
+    if text.isascii():
+        return text
     nfkd = unicodedata.normalize("NFKD", text)
     return "".join(c for c in nfkd if not unicodedata.combining(c))
 
@@ -352,6 +354,8 @@ def to_json(G: nx.Graph, communities: dict[int, list[str]], output_path: str, *,
     replaced_sources = set(G.graph.pop("_replaced_sources", None) or ())
     # Safety check: refuse to silently shrink an existing graph (#479)
     existing_path = Path(output_path)
+    _prev_hyperedges = None
+    _prev_hyperedges_loaded = False
     if not force and existing_path.exists():
         from graphify.security import check_graph_file_size_cap
         try:
@@ -361,6 +365,7 @@ def to_json(G: nx.Graph, communities: dict[int, list[str]], output_path: str, *,
             # be the very DoS the cap guards against. Can't verify — let the new
             # graph replace the oversized file.
             oversized = True
+            _prev_hyperedges_loaded = True
         else:
             oversized = False
         if not oversized:
@@ -373,12 +378,19 @@ def to_json(G: nx.Graph, communities: dict[int, list[str]], output_path: str, *,
                 # no nodes to lose, so any new graph is a growth — proceed.
                 existing_n = 0
                 existing_nodes = []
+                _prev_hyperedges_loaded = True
             else:
                 try:
                     existing_data = json.loads(raw)
                     del raw
+                    if not isinstance(existing_data, dict):
+                        raise TypeError(
+                            f"expected JSON object, got {type(existing_data).__name__}"
+                        )
+                    _prev_hyperedges = existing_data.get("hyperedges")
                     existing_nodes = existing_data.get("nodes", [])
-                    # Only the node list is compared; let the links go now.
+                    _prev_hyperedges_loaded = True
+                    # Only the node list and hyperedges flag are needed; let the links go now.
                     del existing_data
                     if not isinstance(existing_nodes, list):
                         existing_nodes = []
@@ -535,18 +547,19 @@ def to_json(G: nx.Graph, communities: dict[int, list[str]], output_path: str, *,
         # the graph's truth rather than preserving the stale set — resurrecting
         # hyperedges whose members may no longer exist would reintroduce the
         # dangling-member shape #1916 removed.
-        _prev_hyperedges = None
-        try:
-            if existing_path.exists():
-                from graphify.security import check_graph_file_size_cap
-                check_graph_file_size_cap(existing_path)
-                _prev = json.loads(existing_path.read_text(encoding="utf-8"))
-                if isinstance(_prev, dict):
-                    _prev_hyperedges = _prev.get("hyperedges")
-                # Only the hyperedges are read; do not hold the whole parse.
-                del _prev
-        except Exception:
+        if not _prev_hyperedges_loaded:
             _prev_hyperedges = None
+            try:
+                if existing_path.exists():
+                    from graphify.security import check_graph_file_size_cap
+                    check_graph_file_size_cap(existing_path)
+                    _prev = json.loads(existing_path.read_text(encoding="utf-8"))
+                    if isinstance(_prev, dict):
+                        _prev_hyperedges = _prev.get("hyperedges")
+                    # Only the hyperedges are read; do not hold the whole parse.
+                    del _prev
+            except Exception:
+                _prev_hyperedges = None
         if _prev_hyperedges:
             print(
                 f"[graphify] WARNING: graph carries no hyperedge metadata but "
@@ -591,7 +604,10 @@ def prune_dangling_edges(graph_data: dict) -> tuple[dict, int]:
     return graph_data, before - len(graph_data[links_key])
 
 
-def _cypher_escape(s: str) -> str:
+_CYPHER_CTRL_RE = re.compile(r"[\x00-\x08\x0a-\x1f]")
+
+
+def _cypher_escape(s: object) -> str:
     """Escape a string for safe embedding in a Cypher single-quoted literal.
 
     Handles all characters that could prematurely terminate the literal or
@@ -608,14 +624,16 @@ def _cypher_escape(s: str) -> str:
     missed `\\n` / `\\r` which DO let a payload break out of the statement
     line and inject a fresh MATCH/DELETE on the following line. See F-008.
     """
-    # First normalise: drop NUL and other C0 control chars except tab.
-    s = "".join(ch for ch in s if ch >= " " or ch == "\t")
-    return (
-        s.replace("\\", "\\\\")
-         .replace("'", "\\'")
-         .replace("\n", "\\n")
-         .replace("\r", "\\r")
-    )
+    if s is None:
+        return ""
+    if not isinstance(s, str):
+        s = str(s)
+    # Coerce first (#5588), then the ASCII fast-path (#5559).
+    if not s or (s.isascii() and s.isprintable() and "\\" not in s and "'" not in s):
+        return s
+    # Drop NUL and C0 control chars except tab, then escape backslashes/quotes.
+    s = _CYPHER_CTRL_RE.sub("", s)
+    return s.replace("\\", "\\\\").replace("'", "\\'")
 
 
 # Restrict identifier-position values (labels and relationship types are NOT
@@ -636,29 +654,56 @@ def _cypher_label(raw: str, fallback: str) -> str:
     return cleaned
 
 
+def _cypher_provenance(variable: str, data: dict, fields: tuple[str, ...]) -> list[str]:
+    return [
+        f"{variable}.{field} = '{_cypher_escape(value)}'"
+        for field in fields
+        if isinstance(value := data.get(field), str)
+    ]
+
+
 def to_cypher(G: nx.Graph, output_path: str) -> None:
     lines = ["// Neo4j Cypher import - generated by /graphify", ""]
     for node_id, data in G.nodes(data=True):
-        label = _cypher_escape(data.get("label") or node_id)
+        raw_label = data.get("label")
+        label = _cypher_escape(node_id if raw_label is None or raw_label == "" else raw_label)
         node_id_esc = _cypher_escape(node_id)
         ftype = _cypher_label(
-            (data.get("file_type", "unknown") or "unknown").capitalize(),
+            str(data.get("file_type") or "unknown").capitalize(),
             "Entity",
         )
-        lines.append(f"MERGE (n:{ftype} {{id: '{node_id_esc}'}}) SET n.label = '{label}';")
+        properties = [f"n.label = '{label}'"]
+        properties.extend(_cypher_provenance("n", data, ("source_file", "source_location")))
+        lines.append(f"MERGE (n:{ftype} {{id: '{node_id_esc}'}}) SET {', '.join(properties)};")
     lines.append("")
+    parallel_counts: Counter[tuple[str, str, str]] = Counter()
     for u, v, data in G.edges(data=True):
-        u, v = data.get("_src", u), data.get("_tgt", v)
+        raw_src = data.get("_src")
+        raw_tgt = data.get("_tgt")
+        if raw_src is not None and raw_src != "":
+            u = raw_src
+        if raw_tgt is not None and raw_tgt != "":
+            v = raw_tgt
         rel = _cypher_label(
-            (data.get("relation", "RELATES_TO") or "RELATES_TO").upper(),
+            str(data.get("relation") or "RELATES_TO").upper(),
             "RELATES_TO",
         )
-        conf = _cypher_escape(data.get("confidence", "EXTRACTED"))
+        conf = _cypher_escape(data.get("confidence") or "EXTRACTED")
         u_esc = _cypher_escape(u)
         v_esc = _cypher_escape(v)
+        identity = f"confidence: '{conf}'"
+        if G.is_multigraph():
+            # An ordinal distinguishes even identical parallel records. The
+            # same ordered graph exports the same merge patterns on replay.
+            pair = (u_esc, v_esc, rel)
+            identity += f", graphify_parallel_index: {parallel_counts[pair]}"
+            parallel_counts[pair] += 1
+        provenance = _cypher_provenance("r", data, ("source_file", "source_location", "context"))
+        alias = "r" if provenance else ""
+        suffix = f" SET {', '.join(provenance)}" if provenance else ""
         lines.append(
             f"MATCH (a {{id: '{u_esc}'}}), (b {{id: '{v_esc}'}}) "
-            f"MERGE (a)-[:{rel} {{confidence: '{conf}'}}]->(b);"
+            f"MERGE (a)-[{alias}:{rel} {{{identity}}}]->(b){suffix};"
         )
     write_text_atomic(output_path, "\n".join(lines) + "\n")
 
@@ -706,6 +751,10 @@ def _cap_filename(s: str, limit: int = 200) -> str:
     if len(b) <= limit:
         return s
     digest = hashlib.sha1(s.encode("utf-8")).hexdigest()[:8]  # nosec - not security
+    if limit <= 9:
+        # No room for "_" + digest (a filesystem with a tiny NAME_MAX): keep what
+        # fits, or the start of the digest when not even one character does.
+        return b[:limit].decode("utf-8", "ignore") or digest[:limit]
     keep = limit - 9  # "_" + 8 hex chars
     truncated = b[:keep].decode("utf-8", "ignore")  # "ignore" drops a split trailing char
     return f"{truncated}_{digest}"
@@ -920,12 +969,20 @@ def to_obsidian(
 
     # Helper: compute dominant confidence for a node across all its edges
     def _dominant_confidence(node_id: str) -> str:
-        confs = []
-        for u, v, edata in G.edges(node_id, data=True):
-            confs.append(edata.get("confidence", "EXTRACTED"))
+        confs = Counter(
+            edata.get("confidence", "EXTRACTED")
+            for _, _, edata in G.edges(node_id, data=True)
+        )
+        if isinstance(G, nx.DiGraph):
+            # Outgoing edges already include this node's self-loops.
+            confs.update(
+                edata.get("confidence", "EXTRACTED")
+                for source, _, edata in G.in_edges(node_id, data=True)
+                if source != node_id
+            )
         if not confs:
             return "EXTRACTED"
-        return Counter(confs).most_common(1)[0][0]
+        return confs.most_common(1)[0][0]
 
     # Map file_type → graphify tag
     _FTYPE_TAG = {
@@ -1020,7 +1077,7 @@ def to_obsidian(
     def _community_reach(node_id: str) -> int:
         neighbor_cids = {
             node_community[nb]
-            for nb in G.neighbors(node_id)
+            for nb in nx.all_neighbors(G, node_id)
             if nb in node_community and node_community[nb] != node_community.get(node_id)
         }
         return len(neighbor_cids)
@@ -1208,6 +1265,17 @@ def to_obsidian(
     return node_notes_written + community_notes_written
 
 
+def _valid_canvas_weight(raw: object) -> float:
+    """Coerce an edge weight to a finite float, defaulting to 1.0 on invalid input."""
+    if raw is None or isinstance(raw, bool):
+        return 1.0
+    try:
+        w = float(raw)  # type: ignore[arg-type]
+    except (TypeError, ValueError, OverflowError):
+        return 1.0
+    return w if math.isfinite(w) else 1.0
+
+
 def to_canvas(
     G: nx.Graph,
     communities: dict[int, list[str]],
@@ -1368,9 +1436,9 @@ def to_canvas(
     for u, v, edata in G.edges(data=True):
         u, v = edata.get("_src", u), edata.get("_tgt", v)
         if u in all_canvas_nodes and v in all_canvas_nodes:
-            weight = edata.get("weight", 1.0)
-            relation = edata.get("relation", "")
-            conf = edata.get("confidence", "EXTRACTED")
+            weight = _valid_canvas_weight(edata.get("weight", 1.0))
+            relation = edata.get("relation") or ""
+            conf = edata.get("confidence") or "EXTRACTED"
             label = f"{relation} [{conf}]" if relation else f"[{conf}]"
             all_edges_weighted.append((weight, u, v, label))
 
